@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Plateforme Étudiant - INSTI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: Arial, sans-serif; background: #f8fafc; }
+        .container { max-width: 600px; margin: 30px auto; background: #fff; padding: 32px 24px; border-radius: 10px; box-shadow: 0 0 8px #ddd; }
+        h1, h2 { color: #2d3748; }
+        nav { margin-bottom: 24px; text-align: center; }
+        nav button { margin: 0 8px; padding: 7px 22px; font-size: 16px; border: none; background: #3182ce; color: #fff; border-radius: 5px; cursor: pointer; }
+        nav button.active { background: #2b6cb0; }
+        form { display: flex; flex-direction: column; gap: 12px; }
+        label { font-weight: bold; color: #4a5568; }
+        input[type="text"], input[type="email"], input[type="password"], textarea {
+            padding: 9px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 16px;
+        }
+        textarea { min-height: 60px; }
+        .msg { background: #edf2f7; border-left: 4px solid #3182ce; margin-bottom: 8px; padding: 8px 10px; border-radius: 4px;}
+        .msg.me { background: #bee3f8; border-left: 4px solid #2b6cb0; }
+        .messages { max-height: 220px; overflow-y: auto; margin-bottom: 10px; }
+        .error { color: #c53030; }
+        .success { color: #38a169; }
+        .logout-btn { float: right; background: #c53030; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Plateforme Étudiant de l'INSTI</h1>
+    <nav>
+        <button id="btn-inscription" class="active">Inscription</button>
+        <button id="btn-connexion">Connexion</button>
+        <button id="btn-messagerie" style="display:none;">Messagerie</button>
+        <button id="btn-logout" class="logout-btn" style="display:none;">Déconnexion</button>
+    </nav>
+
+    <div id="inscription-section">
+        <h2>Inscription</h2>
+        <form id="form-inscription">
+            <label>Nom complet</label>
+            <input type="text" id="reg-nom" required>
+            <label>Email</label>
+            <input type="email" id="reg-email" required>
+            <label>Mot de passe</label>
+            <input type="password" id="reg-password" required>
+            <button type="submit">S'inscrire</button>
+        </form>
+        <div id="inscription-msg"></div>
+    </div>
+
+    <div id="connexion-section" style="display:none;">
+        <h2>Connexion</h2>
+        <form id="form-connexion">
+            <label>Email</label>
+            <input type="email" id="login-email" required>
+            <label>Mot de passe</label>
+            <input type="password" id="login-password" required>
+            <button type="submit">Se connecter</button>
+        </form>
+        <div id="connexion-msg"></div>
+    </div>
+
+    <div id="messagerie-section" style="display:none;">
+        <h2>Messagerie</h2>
+        <div>Connecté en tant que <span id="user-nom"></span> (<span id="user-email"></span>)</div>
+        <div class="messages" id="messages-list"></div>
+        <form id="form-message">
+            <label>Écrire un message</label>
+            <textarea id="msg-content" required></textarea>
+            <button type="submit">Envoyer</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Stockage local simulé (non sécurisé, pour démo locale)
+    let users = JSON.parse(localStorage.getItem('students_users') || '[]');
+    let messages = JSON.parse(localStorage.getItem('students_messages') || '[]');
+    let session = JSON.parse(localStorage.getItem('students_session') || 'null');
+
+    // Elements
+    const btnInscription = document.getElementById('btn-inscription');
+    const btnConnexion = document.getElementById('btn-connexion');
+    const btnMessagerie = document.getElementById('btn-messagerie');
+    const btnLogout = document.getElementById('btn-logout');
+    const inscriptionSection = document.getElementById('inscription-section');
+    const connexionSection = document.getElementById('connexion-section');
+    const messagerieSection = document.getElementById('messagerie-section');
+    const inscriptionMsg = document.getElementById('inscription-msg');
+    const connexionMsg = document.getElementById('connexion-msg');
+    const userNom = document.getElementById('user-nom');
+    const userEmail = document.getElementById('user-email');
+    const messagesList = document.getElementById('messages-list');
+
+    function saveData() {
+        localStorage.setItem('students_users', JSON.stringify(users));
+        localStorage.setItem('students_messages', JSON.stringify(messages));
+        localStorage.setItem('students_session', JSON.stringify(session));
+    }
+
+    function showSection(section) {
+        inscriptionSection.style.display = section === 'inscription' ? 'block' : 'none';
+        connexionSection.style.display = section === 'connexion' ? 'block' : 'none';
+        messagerieSection.style.display = section === 'messagerie' ? 'block' : 'none';
+        btnInscription.classList.toggle('active', section === 'inscription');
+        btnConnexion.classList.toggle('active', section === 'connexion');
+        btnMessagerie.style.display = (session ? 'inline-block' : 'none');
+        btnLogout.style.display = (session ? 'inline-block' : 'none');
+    }
+
+    function updateMessages() {
+        messagesList.innerHTML = '';
+        messages.forEach(msg => {
+            const div = document.createElement('div');
+            div.className = 'msg' + (msg.email === session.email ? ' me' : '');
+            div.innerHTML = `<strong>${msg.nom}</strong> : ${msg.content}<br><span style="font-size:12px;color:#636e72;">${new Date(msg.date).toLocaleString()}</span>`;
+            messagesList.appendChild(div);
+        });
+        messagesList.scrollTop = messagesList.scrollHeight;
+    }
+
+    function showUserInfo() {
+        userNom.textContent = session.nom;
+        userEmail.textContent = session.email;
+    }
+
+    function refreshUI() {
+        if (session) {
+            showSection('messagerie');
+            showUserInfo();
+            updateMessages();
+        } else {
+            showSection('inscription');
+        }
+    }
+
+    // Navigation
+    btnInscription.onclick = () => showSection('inscription');
+    btnConnexion.onclick = () => showSection('connexion');
+    btnMessagerie.onclick = () => {
+        if (session) showSection('messagerie');
+    };
+    btnLogout.onclick = () => {
+        session = null;
+        saveData();
+        refreshUI();
+    };
+
+    // Inscription
+    document.getElementById('form-inscription').onsubmit = (e) => {
+        e.preventDefault();
+        const nom = document.getElementById('reg-nom').value.trim();
+        const email = document.getElementById('reg-email').value.trim().toLowerCase();
+        const password = document.getElementById('reg-password').value;
+        if (users.find(u => u.email === email)) {
+            inscriptionMsg.innerHTML = '<span class="error">Cet email est déjà utilisé.</span>';
+            return;
+        }
+        const user = { nom, email, password };
+        users.push(user);
+        session = { nom, email };
+        saveData();
+        inscriptionMsg.innerHTML = '<span class="success">Inscription réussie !</span>';
+        setTimeout(() => {
+            refreshUI();
+        }, 700);
+    };
+
+    // Connexion
+    document.getElementById('form-connexion').onsubmit = (e) => {
+        e.preventDefault();
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value;
+        const user = users.find(u => u.email === email && u.password === password);
+        if (!user) {
+            connexionMsg.innerHTML = '<span class="error">Email ou mot de passe incorrect.</span>';
+            return;
+        }
+        session = { nom: user.nom, email: user.email };
+        saveData();
+        connexionMsg.innerHTML = '<span class="success">Connexion réussie !</span>';
+        setTimeout(() => {
+            refreshUI();
+        }, 700);
+    };
+
+    // Envoyer un message
+    document.getElementById('form-message').onsubmit = (e) => {
+        e.preventDefault();
+        const content = document.getElementById('msg-content').value.trim();
+        if (!content) return;
+        messages.push({
+            nom: session.nom,
+            email: session.email,
+            content,
+            date: new Date().toISOString()
+        });
+        saveData();
+        updateMessages();
+        document.getElementById('msg-content').value = '';
+    };
+
+    // Initialisation
+    if (session) {
+        refreshUI();
+    } else {
+        showSection('inscription');
+    }
+</script>
+</body>
+</html>
